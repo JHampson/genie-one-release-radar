@@ -87,11 +87,31 @@ prompts/
 Install both skill folders, `skills/workspace-architecture-profile` and
 `skills/databricks-release-radar`, with one of these options.
 
-**Option A: upload in the UI (simplest).**
-In Genie One, go to **Customizations → Skills → New → Upload Skills** and upload the
-`skills/` folder. Both skills are picked up because each folder has a `SKILL.md`.
+**Option A: let Genie Code install them from GitHub (simplest, no download).**
+Open Genie Code in your workspace and paste:
 
-**Option B: Databricks CLI (personal skills).**
+```text
+Install the two skills from https://github.com/JHampson/genie-one-release-radar
+as my personal skills.
+
+For each folder under skills/ (workspace-architecture-profile and
+databricks-release-radar), create a skill with the same name and copy SKILL.md and
+every file under references/ exactly as they are. Don't rewrite, summarise or merge
+the files, because the skills rely on their exact wording, queries and tables.
+
+When you're done, list each installed skill with its files and their sizes.
+```
+
+Check that each skill has all its files: `workspace-architecture-profile` has
+`SKILL.md` plus 3 reference files, and `databricks-release-radar` has `SKILL.md` plus
+2. To update later, run the same prompt again, adding *"replace the existing skills"*.
+
+**Option B: upload in the UI.**
+In Genie One, go to **Customizations → Skills → New → Upload Skills** and upload the
+`skills/` folder from a clone or download of this repo. Both skills are picked up
+because each folder has a `SKILL.md`.
+
+**Option C: Databricks CLI (personal skills).**
 
 ```bash
 databricks workspace import-dir skills/workspace-architecture-profile \
@@ -100,7 +120,7 @@ databricks workspace import-dir skills/databricks-release-radar \
   "/Workspace/Users/<you@company.com>/.assistant/skills/databricks-release-radar"
 ```
 
-**Option C: for the whole workspace (admins).**
+**Option D: for the whole workspace (admins).**
 Import the skills into `/Workspace/.assistant/skills/` instead, so every user with view
 permission sees them. You can also publish them to a Unity Catalog schema with
 **Share** (Beta), so users can install them from **Browse skills**.
