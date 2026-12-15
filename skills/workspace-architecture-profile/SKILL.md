@@ -1,6 +1,6 @@
 ---
 name: workspace-architecture-profile
-description: Builds a profile of which Databricks features, services, runtimes, models and tools this company actually uses, for the whole account or for chosen workspaces, by running read-only SQL against system tables, then saves the profile as a memory. Use when asked to profile, discover or refresh the workspace architecture, when asked "what features do we use", or when the databricks-release-radar skill finds no profile memory or a stale one.
+description: Builds a profile of which Databricks features, services, runtimes, models and tools this company actually uses, for the whole account or for chosen workspaces, by running read-only SQL against system tables, then saves the profile as a memory (in chat) or proposes it for saving (in scheduled runs, where memory is read-only). Use when asked to profile, discover or refresh the workspace architecture, when asked "what features do we use", or when asked to save a proposed Release Radar profile.
 ---
 
 # Workspace Architecture Profile
@@ -10,6 +10,15 @@ what matters to them. Save the result as a memory named
 **`Release Radar: Workspace Profile`**.
 
 You only have **read-only SQL**. Never try to create, insert into or alter tables.
+
+**Memory is read-only in scheduled tasks.** Only an interactive chat can save the
+profile. A scheduled run builds a *proposed* profile, and the user saves it by replying
+in the run's thread (step 6).
+
+**Shortcut: saving a proposed profile.** If the user asks you to save a profile that's
+already in this thread (for example "save it" or "save the proposed profile"), skip the
+detection steps. Save the most recent `RELEASE RADAR: WORKSPACE PROFILE` block from this
+thread exactly as written, then confirm with its `Updated:` date and scope.
 
 ## Steps
 
@@ -131,11 +140,21 @@ These are what turn generic release notes into "this affects you":
   account-wide changes can name the teams affected. Use at most 3 per feature, and
   get the IDs from Q1 or Q3 grouped by `workspace_id`.
 
-### 6. Save the memory
+### 6. Save the memory, or propose it
 
 Write the profile in the exact format in
-[references/memory_format.md](references/memory_format.md) and save it as a memory
-named `Release Radar: Workspace Profile`. Replace any earlier version of that memory.
+[references/memory_format.md](references/memory_format.md). Then:
+
+- **In interactive chat:** save it as the memory `Release Radar: Workspace Profile`,
+  replacing any earlier version.
+- **In a scheduled run, or whenever saving fails:** don't keep retrying. Include the
+  complete profile block in your response under the heading **Proposed profile**, in
+  a code block so it's easy to copy. End with this line:
+  > To save this profile, reply **"save it"** in this thread.
+
+  If nothing changed since the saved profile apart from the `Updated:` date and small
+  changes to usage figures, say **"No material changes. The saved profile is still
+  accurate."** and leave out the proposed profile.
 
 - **Keep it under 3,000 characters**, because every digest run reads it:
   - Give one evidence figure per feature, the strongest one (for example `14.6% DBU`
@@ -152,7 +171,10 @@ the scope changed, say so in the report, giving the old and new scopes.
 
 ### 7. Report back
 
-Finish with a short summary for the user:
+Finish with a short summary for the user. In a scheduled run this is the email, so
+put the summary first and the proposed profile after it.
+
+- Whether the profile was **saved** or only **proposed**.
 
 - The scope used, and how it was chosen (requested, reused, asked or defaulted).
 - The number of features detected, with the Core ones listed.

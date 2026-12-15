@@ -24,9 +24,13 @@ or in a shared account (such as a demo account) where account scope would mean t
 of unrelated workspaces. For "this workspace", give the URL from your browser. The number
 after `?o=` is the workspace ID. If you leave the Scope line out, the skill asks you.
 
-The scope is saved in the profile memory and reused by the scheduled refresh. To change
-it later, run the skill again with a new Scope line.
+The scope is saved in the profile memory and reused by the monthly profile check. To
+change it later, run the skill again in chat with a new Scope line.
+
+**Run this in chat, not as a scheduled task.** Only interactive chats can save
+memories. Check that it says the profile was **saved**. If it shows a *proposed*
+profile instead, reply **"save it"**.
 
 Review the result. If something is missing or wrong, tell Genie One to fix it. For
 example: *"Add to Manual notes in the Release Radar profile: we use Auto Loader
-heavily."* The skill keeps Manual notes when it refreshes the profile.
+heavily."* The skill keeps Manual notes whenever it rebuilds the profile.

@@ -25,7 +25,8 @@ Markdown. Leave out any section that has no items, except the footer.
 ---
 <sub>Scope: <account | workspace name(s)> · Profile updated <YYYY-MM-DD> · Sources: release notes, blog<, GitHub: cli, terraform><, web search> ·
 Sources unavailable: <list or "none"> · Matching uses system tables visible to <user>; coverage gaps: <from profile or "none">.
-To change what's tracked, edit the "Release Radar: Workspace Profile" memory (Company interests or Manual notes).</sub>
+<" · Profile is <n> days old. Refresh it in chat with /workspace-architecture-profile" if older than 45 days> ·
+To change what's tracked, edit the "Release Radar: Workspace Profile" memory in chat (Company interests or Manual notes).</sub>
 ```
 
 ## No relevant changes

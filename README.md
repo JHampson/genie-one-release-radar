@@ -7,7 +7,7 @@ Databricks publishes hundreds of release notes each quarter. This project uses t
 
 1. **Profile** what your company actually uses (Lakebase, ABAC, serverless, runtime
    versions, served models, Terraform and more) by running read-only SQL against
-   system tables. The profile is saved as a Genie One memory.
+   system tables. You save the profile as a Genie One memory from chat.
 2. **Scan** the Databricks release notes RSS, upcoming changes, the blog, GitHub tool
    releases and the web.
 3. **Filter** the news against the profile and email a short digest:
@@ -19,20 +19,23 @@ Databricks publishes hundreds of release notes each quarter. This project uses t
 It needs no tables, jobs, apps or MCP servers. Everything runs inside Genie One.
 
 ```
-┌────────────────────────── Genie One ───────────────────────────┐
-│                                                                │
-│  Monthly task ─► /workspace-architecture-profile               │
-│                    │  read-only SQL on system.* tables         │
-│                    ▼                                           │
-│              memory: "Release Radar: Workspace Profile"        │
-│                    │                                           │
-│  Weekly task ──► /databricks-release-radar                     │
-│                    │  RSS/Atom feeds + web search              │
-│                    │  match ◄── profile memory                 │
-│                    │  dedupe ◄─► memory: "Digest State"        │
-│                    ▼                                           │
-│              email digest (+ chat thread, PDF)                 │
-└────────────────────────────────────────────────────────────────┘
+┌──────────────────────────── Genie One ─────────────────────────────┐
+│                                                                    │
+│  Chat (you) ─────► /workspace-architecture-profile                 │
+│                      │  read-only SQL on system.* tables           │
+│                      ▼                                             │
+│                memory: "Release Radar: Workspace Profile"  ◄─ save │
+│                      │                       (chat only)           │
+│                      │ read-only                                   │
+│  Weekly task ────► /databricks-release-radar                       │
+│                      │  release notes, What's coming, blog, GitHub │
+│                      │  fixed 7-day window, so no repeats or state │
+│                      ▼                                             │
+│                email digest (+ chat thread, PDF)                   │
+│                                                                    │
+│  Monthly task ───► profile check: emails changes + proposed        │
+│                    profile, and you reply "save it" in the thread  │
+└────────────────────────────────────────────────────────────────────┘
 ```
 
 ## Repository layout
@@ -131,10 +134,14 @@ Check the install by typing `/` in Genie One chat. Both skills should be listed.
 
 Run the prompt in [`prompts/01_first_run_profile.md`](prompts/01_first_run_profile.md).
 Choose the **scope**: the whole account, this workspace, or named workspaces. The
-choice is saved in the profile and reused by scheduled refreshes. Fill in your **company interests** (industry, priorities, planned adoption) and any
+choice is saved in the profile and reused by the monthly check. Fill in your
+**company interests** (industry, priorities, planned adoption) and any
 **manual notes**, which record things system tables can't show, such as "the compliance
 security profile is enabled". Check the detected features and correct anything that's
 wrong.
+
+Run this **in chat**, because scheduled tasks can't save memories. Make sure the
+response says the profile was **saved**.
 
 ### 3. Create the scheduled tasks
 
@@ -144,10 +151,14 @@ It creates:
 | Task | Schedule | Output |
 |---|---|---|
 | Release Radar – Weekly Digest | Mondays 08:00 | digest email |
-| Release Radar – Monthly Profile Refresh | 1st of the month 07:00 | email listing profile changes |
+| Release Radar – Monthly Profile Check | 1st of the month 07:00 | email listing profile changes, plus a proposed profile |
 
 Open **Schedules → Release Radar – Weekly Digest → Run now** to test it. Genie One
 emails the task owner the final response of each run, with a PDF attached.
+
+When the monthly check finds changes, open its run thread and reply **"save it"** to
+store the proposed profile. Replying in the thread is interactive, so the memory can
+be saved there.
 
 ## Customising
 
@@ -167,13 +178,12 @@ name to the feature's **watch terms** in the catalog.
 
 ## How it works
 
-**Read-only by design.** Genie One has read-only SQL access, so all state is kept in
-two memories:
+**Read-only by design.** Genie One has read-only SQL, and **scheduled tasks can read
+memories but not write them**. So there's only one memory, and it's written only
+from chat:
 
 - `Release Radar: Workspace Profile`: adopted features with level and evidence, runtimes,
-  models, tools, adjacent opportunities, company interests and manual notes.
-- `Release Radar: Digest State`: the last run date and the links sent in the last 3
-  runs, used to avoid sending the same item twice.
+  models, tools, adjacent opportunities, CSP status, company interests and manual notes.
 
 **Primary sources first, interest searches second.** The skill tries the Databricks
 release notes RSS feed (`docs.databricks.com/<cloud>/en/feed.xml`) first. Genie One
@@ -183,10 +193,12 @@ headings and `#anchors`. These come out of a separate **source budget** (4 searc
 so they never use up the 5 **interest** searches. Any item without a reliable date is
 dropped.
 
-**No duplicates, no nagging.** Digest State tracks each item by URL plus `#anchor`,
-because many items share one page. Upcoming changes, end-of-support and retirement
-notices are sent twice at most: once when first published, and once as a ⏰ reminder
-when they're within 60 days of taking effect.
+**No duplicates, no nagging, no state.** Each weekly run covers exactly the 7 full
+days before the run date, so consecutive runs never overlap. Upcoming changes,
+end-of-support and retirement notices appear at most twice: once in the week they're
+published, and once as a ⏰ reminder in the run whose 7-day *reminder band*
+(24 to 30 days ahead) contains their effective date. On a weekly schedule, each date
+falls in exactly one band.
 
 ## Limitations
 
@@ -201,14 +213,15 @@ when they're within 60 days of taking effect.
 - **The profile only covers what the task owner can see.** System tables return only
   rows the querying user has access to. A user with limited grants gets a partial
   profile, shown under coverage gaps.
-- **Memory is per user.** Each user who runs the tasks has their own profile and state.
+- **Memory is per user.** Each user who runs the tasks has their own profile.
+- **Scheduled tasks can't write memory.** Profile changes found by the monthly check
+  are only saved when you reply "save it" in the run's thread. A missed or late weekly
+  run isn't caught up, because there's no record of the last run. Use an ad hoc chat
+  run for that week, such as *"/databricks-release-radar for 1–7 December"*.
 - **Genie One can't read RSS feeds directly.** The skill falls back to web search of the
   release notes pages. That works, but coverage is only as good as the search results.
   For guaranteed completeness, a small scheduled job could load `feed.xml` into a table
   for the skill to read with SQL.
-- **Memory writes depend on the model.** The skill tells Genie One to save state before
-  it writes the email. If an email repeats items, check that the `Digest State` memory
-  was updated.
 - **Some features have no system table signal.** Examples are Auto Loader, Lakeflow
   Designer and the compliance security profile. Record them under **Manual notes**.
 - **Signal names can change.** Check the `billing_origin_product` and audit
@@ -224,7 +237,9 @@ when they're within 60 days of taking effect.
 | Skills don't appear when you type `/` | Check the install path and that each folder contains `SKILL.md`. Turn off unused skills (the limit is 100 skills in chat at once). |
 | The profile has many coverage gaps | Grant the system schemas listed in the prerequisites to the task owner. |
 | The digest is empty every week | Check that the profile's watch terms cover your features, and add company interests. |
-| The digest repeats items | Ask Genie One to show the `Release Radar: Digest State` memory. If it's missing or stale, the memory update failed. |
+| The digest repeats items | Check that the task runs exactly once a week. The 7-day window assumes a weekly schedule. For other schedules, see step 1 of the radar skill. |
+| The email says "setup needed" | No profile memory was found. Run `prompts/01_first_run_profile.md` in chat and confirm it was saved. |
+| The monthly check says the memory wasn't updated | That's expected. Reply **"save it"** in the run's thread. |
 | The email includes "I ran these steps…" | The task instructions must say the final response is only the email. Copy them from `prompts/02_create_scheduled_tasks.md`. |
 
 ## Disclaimer

@@ -1,6 +1,6 @@
 ---
 name: databricks-release-radar
-description: Finds the latest Databricks release notes, upcoming changes, blog posts and tool releases (via feeds where readable, otherwise targeted web search), filters them against the saved workspace profile memory, and writes a personalised email digest that separates action-needed items from improvements and opportunities. Use for scheduled release digests, or when asked "what's new for us", "what changed this week" or "any breaking changes affecting us".
+description: Finds the latest Databricks release notes, upcoming changes, blog posts and tool releases (via feeds where readable, otherwise targeted web search), filters them against the saved workspace profile memory, and writes a personalised email digest without needing to write any state that separates action-needed items from improvements and opportunities. Use for scheduled release digests, or when asked "what's new for us", "what changed this week" or "any breaking changes affecting us".
 ---
 
 # Databricks Release Radar
@@ -9,27 +9,40 @@ Produce a short, personalised digest of Databricks changes that matter to *this*
 company. The scheduled task emails your final response to the user, so the final
 response must be the finished email and nothing else.
 
-## Inputs (from memory)
+**This skill never writes memory.** Memory is read-only in scheduled tasks, so the
+skill avoids repeats with fixed, non-overlapping time windows instead of a record of
+what was sent.
 
-1. **`Release Radar: Workspace Profile`** is required. It's written by the
-   `workspace-architecture-profile` skill.
-   - If it's missing, or its `Updated:` date is more than 35 days old, run the
-     `workspace-architecture-profile` skill first, then continue.
-2. **`Release Radar: Digest State`** is optional. It holds the last run date, the
-   items already sent and the long-dated items already announced (format below).
+## Input (from memory, read-only)
+
+**`Release Radar: Workspace Profile`** is required. Users save it in chat with the
+`workspace-architecture-profile` skill.
+
+- **If it's missing**, don't build a digest. Respond with only this short email:
+  > **Release Radar: setup needed.** No workspace profile was found. Open Genie One
+  > chat and run `/workspace-architecture-profile`, then save the profile. The next
+  > scheduled digest will use it.
+- **If its `Updated:` date is more than 45 days old**, carry on with it, and add
+  "Profile is <n> days old. Refresh it in chat with /workspace-architecture-profile"
+  to the email footer. Don't rebuild the profile during the digest run.
 
 ## Steps
 
-### 1. Set the time window
+### 1. Set the time windows
 
-- **Start**: the `Last run` date from Digest State. If that's missing, use 7 days ago.
-  Never go back more than 14 days.
-- **End**: today.
-- If the user's request names a different window (for example "last 30 days"), use
-  that instead.
+Fixed windows stop consecutive weekly runs from overlapping, with no state needed.
 
-The window applies to **publication dates**. Upcoming-change items have a second,
-**effective-date** rule (step 4).
+- **Publication window:** the **7 full days before today**, from `today − 7` to
+  `today − 1` inclusive. Items published today wait for next week's run.
+- **If the request names a period**, such as "last 30 days" or "since 1 December",
+  use it instead. That's for ad hoc chat runs.
+- **Reminder band:** upcoming changes whose **effective date** falls between
+  `today + 24` and `today + 30` inclusive. With a weekly schedule, each item lands in
+  this 7-day band in exactly one run, so it gets one reminder about 4 weeks before it
+  takes effect.
+
+If the schedule isn't weekly, set both windows to the schedule's interval (for
+example 1 day for a daily task), so they still don't overlap.
 
 ### 2. Gather the items
 
@@ -58,7 +71,8 @@ Treat a page's "last updated" date as **not** being an item date. If an item has
 reliable `published` date, drop it. The only exception is a 🔴 candidate, which you
 keep and label `date unverified`.
 
-Then remove any item whose `key` appears in **Sent items** in Digest State.
+Keep an item if its `published` date is inside the publication window, or if its
+`effective` date is inside the reminder band. Drop everything else.
 
 If a source fails, carry on and list it under "Sources unavailable" in the email footer.
 
@@ -102,16 +116,14 @@ Put each item into one group:
 - **Drop** everything else.
 
 **Long-dated items.** These rules apply to upcoming changes, end of support and
-retirements:
+retirements. Each one appears at most twice, with no state needed:
 
-- Include one if it's newly published in the window, **or** if its `effective` date
-  is within the next **60 days** and it isn't yet in **Announced** with a
-  `reminded` mark.
-- An item is announced at most twice: once when it's first seen, and once as a
-  reminder when it's within 60 days of taking effect. Mark reminders
-  `⏰ Reminder: effective <date>`.
-- An item that's already been reminded, or is more than 60 days out and already
-  announced, is dropped.
+1. In the run whose publication window contains its `published` date, as a normal item.
+2. In the run whose reminder band contains its `effective` date, marked
+   `⏰ Reminder: effective <date>`. If both happen in the same run, show it once with
+   the reminder mark.
+
+An item with no stated effective date gets no reminder.
 
 **Other rules:**
 
@@ -137,29 +149,7 @@ Follow [references/email_template.md](references/email_template.md) exactly.
 - If nothing relevant was found, still send the short "no relevant changes" version
   from the template, so the user knows the task ran.
 
-### 6. Update Digest State
-
-Save the memory `Release Radar: Digest State`, replacing the earlier version:
-
-```text
-RELEASE RADAR: DIGEST STATE (format v2)
-Last run: <YYYY-MM-DD>
-Sent items (last 3 runs):
-- <run date> | <key>
-- ...
-Announced (long-dated, keep until effective date passes):
-- <key> | eff <YYYY-MM-DD> | first <YYYY-MM-DD> | reminded <YYYY-MM-DD or ->
-```
-
-- **Sent items:** add every item in today's email, including items behind "+N more",
-  and remove entries from runs older than the last 3.
-- **Announced:** add or update every long-dated item that was sent. Remove an entry
-  once its effective date has passed.
-- If Digest State is still in format v1 (`Sent links`), convert it. Keep each URL as
-  a key, and add `Announced:` with `- none`.
-- Save this **before** writing the final response. Duplicate filtering depends on it.
-
-### 7. Respond
+### 6. Respond
 
 Your final response is the email body from the template, with no preamble, no
-explanation of your steps, and no raw feed content.
+explanation of your steps, and no raw feed content. Don't try to save any memory.
